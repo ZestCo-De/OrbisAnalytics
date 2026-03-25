@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Orbis Analytics — Live Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    /* ══════════════════════════════════════
+       TOKENS
+    ══════════════════════════════════════ */
+    :root {
+      --void:    #07090F;
+      --deep:    #0C1120;
+      --navy:    #101826;
+      --panel:   #131B2C;
+      --card:    #192135;
+      --lift:    #1E2840;
+      --border:  rgba(90,160,255,.08);
+      --border2: rgba(90,160,255,.18);
+      --cyan:    #00D4FF;
+      --cyan-d:  #009BBD;
+      --indigo:  #4F6EF7;
+      --violet:  #7C3AED;
+      --green:   #10D9A0;
+      --amber:   #F5A623;
+      --red:     #F43F5E;
+      --text:    #E2E8F4;
+      --text2:   #A8B5CC;
+      --muted:   #5E6E8A;
+      --faint:   #222E48;
+      --font-d:  'DM Serif Display', Georgia, serif;
+      --font-m:  'IBM Plex Mono', monospace;
+      --font-b:  'Manrope', sans-serif;
+      --sidebar: 220px;
+      --topbar:  52px;
+    }
+
+    /* ══════════════════════════════════════
+       RESET & BASE
+    ══════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: var(--font-b); background: var(--void); color: var(--text); overflow-x: hidden; }
+    button { font-family: var(--font-b); cursor: pointer; border: none; background: none; }
+    select { font-family: var(--font-m); cursor: pointer; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--deep); }
+    ::-webkit-scrollbar-thumb { background: var(--faint); border-radius: 99px; }
+
+    /* ══════════════════════════════════════
+       GRAIN + SCAN
+    ══════════════════════════════════════ */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 9990; opacity: .5;
+    }
+    #scan-line {
+      position: fixed; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      opacity: 0; pointer-events: none; z-index: 9991;
+      animation: scan 10s ease-in-out infinite;
+    }
+    @keyframes scan {
+      0% { top: 0; opacity: 0; }
+      5% { opacity: .35; }
+      95% { opacity: .35; }
+      100% { top: 100vh; opacity: 0; }
+    }
+
+    /* ══════════════════════════════════════
+       CURSOR
+    ══════════════════════════════════════ */
+    #cur { position: fixed; width: 7px; height: 7px; background: var(--cyan); border-radius: 50%; pointer-events: none; z-index: 9999; transform: translate(-50%,-50%); transition: width .18s, height .18s; mix-blend-mode: screen; }
+    #cur.big { width: 32px; height: 32px; opacity: .15; }
+    #cur-ring { position: fixed; width: 28px; height: 28px; border: 1px solid rgba(0,212,255,.28); border-radius: 50%; pointer-events: none; z-index: 9998; transform: translate(-50%,-50%); transition: left .12s, top .12s; }
+
+    /* ══════════════════════════════════════
+       LAYOUT
+    ══════════════════════════════════════ */
+    .layout { display: flex; height: 100vh; overflow: hidden; }
+
+    /* ══════════════════════════════════════
+       SIDEBAR
+    ══════════════════════════════════════ */
+    .sidebar {
+      width: var(--sidebar); flex-shrink: 0;
+      background: var(--deep);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      transition: transform .3s cubic-bezier(.16,1,.3,1), width .3s;
+      z-index: 100; overflow: hidden;
+    }
+    .sidebar.collapsed { width: 58px; }
+    .sidebar-header {
+      height: var(--topbar);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .sidebar-logo {
+      display: flex; align-items: center; gap: 8px;
+      font-family: var(--font-m); font-size: 12px; font-weight: 500;
+      color: var(--cyan); letter-spacing: .06em; white-space: nowrap; overflow: hidden;
+    }
+    .logo-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--cyan); flex-shrink: 0;
+      animation: pulse-dot 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(.75)} }
+    .collapse-btn {
+      width: 24px; height: 24px; border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--muted); font-size: 14px;
+      transition: background .15s, color .15s; flex-shrink: 0;
+    }
+    .collapse-btn:hover { background: var(--faint); color: var(--text); }
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px 0; }
+    .nav-section-label {
+      font-family: var(--font-m); font-size: 8px; letter-spacing: .16em;
+      text-transform: uppercase; color: var(--muted);
+      padding: 10px 18px 4px; white-space: nowrap; overflow: hidden;
+    }
+    .collapsed .nav-section-label { opacity: 0; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 18px;
+      font-size: 13px; font-weight: 400; color: var(--muted);
+      cursor: pointer; transition: background .15s, color .15s;
+      border-left: 2px solid transparent;
+      white-space: nowrap; overflow: hidden;
+    }
+    .nav-item:hover { background: rgba(0,212,255,.05); color: var(--text2); }
+    .nav-item.active { background: rgba(0,212,255,.08); color: var(--cyan); border-left-color: var(--cyan); }
+    .nav-ico { font-size: 15px; width: 18px; text-align: center; flex-shrink: 0; }
+    .nav-badge { margin-left: auto; font-family: var(--font-m); font-size: 9px; background: var(--red); color: #fff; padding: 1px 6px; border-radius: 2px; }
+    .sidebar-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+      flex-shrink: 0;
+    }
+    .user-av { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, var(--indigo), var(--violet)); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; flex-shrink: 0; }
+    .user-info { overflow: hidden; }
+    .user-name { font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-role { font-family: var(--font-m); font-size: 9px; color: var(--muted); }
+
+    /* ══════════════════════════════════════
+       MAIN AREA
+    ══════════════════════════════════════ */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* TOPBAR */
+    .topbar {
+      height: var(--topbar); flex-shrink: 0;
+      background: var(--deep); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px; gap: 16px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 16px; }
+    .topbar-title { font-family: var(--font-d); font-size: 18px; font-weight: 400; color: var(--text); }
+    .live-badge {
+      display: flex; align-items: center; gap: 5px;
+      font-family: var(--font-m); font-size: 9px; font-weight: 500;
+      color: var(--green); letter-spacing: .08em;
+      background: rgba(16,217,160,.1); border: 1px solid rgba(16,217,160,.2);
+      padding: 3px 9px; border-radius: 2px;
+    }
+    .live-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: blink 1.4s ease-in-out infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .range-select {
+      background: var(--panel); border: 1px solid var(--border2); border-radius: 3px;
+      padding: 5px 10px; font-size: 11px; color: var(--text2);
+      outline: none;
+    }
+    .range-select option { background: var(--panel); }
+    .icon-btn {
+      width: 32px; height: 32px; border-radius: 4px;
+      border: 1px solid var(--border); background: var(--panel);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--muted); font-size: 14px; transition: border-color .15s, color .15s;
+    }
+    .icon-btn:hover { border-color: var(--border2); color: var(--text); }
+    .notif-btn { position: relative; }
+    .notif-indicator { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--red); border: 1px solid var(--deep); }
+    .topbar-user-av { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg,var(--indigo),var(--violet)); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: #fff; cursor: pointer; }
+
+    /* CONTENT */
+    .content { flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* ══════════════════════════════════════
+       FILTER ROW
+    ══════════════════════════════════════ */
+    .filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .filter-chip {
+      font-family: var(--font-m); font-size: 10px; font-weight: 500;
+      padding: 5px 12px; border-radius: 2px; letter-spacing: .06em;
+      border: 1px solid var(--border); color: var(--muted);
+      background: var(--panel); transition: all .15s; cursor: pointer;
+    }
+    .filter-chip:hover { border-color: var(--border2); color: var(--text2); }
+    .filter-chip.active { background: rgba(0,212,255,.1); border-color: var(--cyan); color: var(--cyan); }
+    .filter-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+    .search-box {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 3px;
+      padding: 5px 12px; margin-left: auto;
+    }
+    .search-box input {
+      background: none; border: none; outline: none;
+      font-family: var(--font-m); font-size: 11px; color: var(--text2);
+      width: 160px;
+    }
+    .search-box input::placeholder { color: var(--muted); }
+    .search-ico { color: var(--muted); font-size: 12px; }
+
+    /* ══════════════════════════════════════
+       KPI CARDS
+    ══════════════════════════════════════ */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+    .kpi-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 16px;
+      position: relative; overflow: hidden;
+      cursor: default; transition: border-color .2s;
+    }
+    .kpi-card:hover { border-color: var(--border2); }
+    .kpi-top-line { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+    .kpi-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+    .kpi-label { font-family: var(--font-m); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+    .kpi-icon { font-size: 16px; opacity: .7; }
+    .kpi-value { font-family: var(--font-d); font-size: 28px; font-weight: 400; color: var(--text); line-height: 1; margin-bottom: 6px; }
+    .kpi-footer { display: flex; align-items: center; justify-content: space-between; }
+    .kpi-change { font-family: var(--font-m); font-size: 10px; font-weight: 500; display: flex; align-items: center; gap: 3px; }
+    .kpi-change.up { color: var(--green); }
+    .kpi-change.dn { color: var(--red); }
+    .kpi-sub { font-family: var(--font-m); font-size: 9px; color: var(--muted); }
+
+    /* sparkline inside kpi */
+    .sparkline { height: 32px; }
+
+    /* ══════════════════════════════════════
+       CHART GRID
+    ══════════════════════════════════════ */
+    .chart-row { display: grid; grid-template-columns: 1fr 340px; gap: 12px; }
+    .chart-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 16px 18px;
+    }
+    .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .chart-title { font-family: var(--font-m); font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); }
+    .chart-actions { display: flex; gap: 4px; }
+    .chart-action {
+      font-family: var(--font-m); font-size: 9px; padding: 3px 8px;
+      border-radius: 2px; border: 1px solid transparent; color: var(--muted); cursor: pointer;
+      transition: all .15s;
+    }
+    .chart-action.active { background: rgba(0,212,255,.1); border-color: rgba(0,212,255,.25); color: var(--cyan); }
+    .chart-action:hover:not(.active) { background: var(--faint); color: var(--text2); }
+    canvas { display: block; width: 100%; }
+
+    /* donut */
+    .donut-section { display: flex; flex-direction: column; gap: 12px; }
+    .donut-center { position: relative; }
+    .donut-wrap { display: flex; align-items: center; justify-content: center; position: relative; }
+    .donut-label { position: absolute; text-align: center; }
+    .donut-label-val { font-family: var(--font-d); font-size: 22px; color: var(--text); }
+    .donut-label-txt { font-family: var(--font-m); font-size: 8px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+    .donut-legend { display: flex; flex-direction: column; gap: 8px; }
+    .legend-row { display: flex; align-items: center; gap: 8px; }
+    .legend-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .legend-label { font-size: 12px; color: var(--text2); flex: 1; }
+    .legend-pct { font-family: var(--font-m); font-size: 11px; font-weight: 500; color: var(--text); }
+    .legend-bar-track { flex: 1; height: 3px; background: var(--faint); border-radius: 99px; overflow: hidden; }
+    .legend-bar-fill { height: 100%; border-radius: 99px; }
+
+    /* ══════════════════════════════════════
+       SECOND ROW
+    ══════════════════════════════════════ */
+    .second-row { display: grid; grid-template-columns: 1fr 1fr 340px; gap: 12px; }
+
+    /* funnel */
+    .funnel-steps { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+    .funnel-step { }
+    .funnel-step-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 5px; }
+    .funnel-step-name { font-size: 12px; color: var(--text2); }
+    .funnel-step-val { font-family: var(--font-m); font-size: 11px; font-weight: 500; color: var(--text); }
+    .funnel-step-pct { font-family: var(--font-m); font-size: 10px; color: var(--muted); }
+    .funnel-track { height: 6px; background: var(--faint); border-radius: 99px; overflow: hidden; }
+    .funnel-fill { height: 100%; border-radius: 99px; transition: width 1s cubic-bezier(.16,1,.3,1); }
+
+    /* geo / world map placeholder */
+    .geo-card { position: relative; overflow: hidden; min-height: 200px; }
+    .geo-map { width: 100%; height: 180px; position: relative; }
+    .geo-legend { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .geo-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+    .geo-flag { font-size: 14px; }
+    .geo-country { color: var(--text2); flex: 1; }
+    .geo-val { font-family: var(--font-m); font-size: 10px; color: var(--text); font-weight: 500; }
+    .geo-bar-track { width: 60px; height: 3px; background: var(--faint); border-radius: 99px; overflow: hidden; }
+    .geo-bar-fill { height: 100%; background: var(--cyan); border-radius: 99px; }
+
+    /* ══════════════════════════════════════
+       EVENT FEED
+    ══════════════════════════════════════ */
+    .feed-card { flex: 1; }
+    .feed-table { width: 100%; border-collapse: collapse; }
+    .feed-thead th {
+      font-family: var(--font-m); font-size: 8px; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted);
+      padding: 6px 12px; text-align: left;
+      border-bottom: 1px solid var(--border);
+      background: var(--deep);
+    }
+    .feed-row { border-bottom: 1px solid var(--border); transition: background .15s; }
+    .feed-row:last-child { border-bottom: none; }
+    .feed-row:hover { background: rgba(0,212,255,.03); }
+    .feed-td {
+      font-size: 11px; color: var(--muted);
+      padding: 7px 12px; white-space: nowrap;
+    }
+    .feed-event { color: var(--text); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+    .feed-evt-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+    .feed-mono { font-family: var(--font-m); font-size: 10px; }
+    .status-pill {
+      font-family: var(--font-m); font-size: 9px; font-weight: 500;
+      padding: 2px 7px; border-radius: 2px; letter-spacing: .06em;
+    }
+    .status-success { background: rgba(16,217,160,.12); color: var(--green); }
+    .status-error { background: rgba(244,63,94,.12); color: var(--red); }
+    .status-warn { background: rgba(245,166,35,.12); color: var(--amber); }
+    .status-info { background: rgba(79,110,247,.12); color: var(--indigo); }
+
+    /* ══════════════════════════════════════
+       ALERT PANEL
+    ══════════════════════════════════════ */
+    .alerts-panel {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 6px; padding: 16px 18px;
+    }
+    .alert-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .alert-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .alert-ico { width: 28px; height: 28px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+    .alert-body { flex: 1; min-width: 0; }
+    .alert-title { font-size: 11px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+    .alert-desc { font-family: var(--font-m); font-size: 9px; color: var(--muted); }
+    .alert-time { font-family: var(--font-m); font-size: 9px; color: var(--muted); flex-shrink: 0; }
+
+    /* ══════════════════════════════════════
+       MOBILE HAMBURGER
+    ══════════════════════════════════════ */
+    .ham-btn { display: none; width: 32px; height: 32px; flex-direction: column; justify-content: center; gap: 5px; border-radius: 4px; padding: 6px; }
+    .ham-line { height: 1.5px; background: var(--text2); border-radius: 99px; transition: all .25s; }
+    .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(7,9,15,.7); z-index: 99; }
+
+    /* ══════════════════════════════════════
+       RESPONSIVE
+    ══════════════════════════════════════ */
+    @media(max-width:1200px) {
+      :root { --sidebar: 190px; }
+      .chart-row { grid-template-columns: 1fr; }
+      .second-row { grid-template-columns: 1fr 1fr; }
+      .second-row > *:last-child { grid-column: 1 / -1; }
+    }
+    @media(max-width:900px) {
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .second-row { grid-template-columns: 1fr; }
+    }
+    @media(max-width:768px) {
+      .sidebar {
+        position: fixed; top: 0; left: 0; bottom: 0;
+        transform: translateX(-100%); z-index: 300;
+      }
+      .sidebar.mobile-open { transform: translateX(0); }
+      .sidebar-overlay.visible { display: block; }
+      .ham-btn { display: flex; }
+      .topbar { padding: 0 16px; }
+      .content { padding: 14px 16px; }
+      .search-box { display: none; }
+      .range-select { font-size: 10px; padding: 4px 7px; }
+    }
+    @media(max-width:520px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .filter-row { gap: 6px; }
+      .topbar-title { font-size: 15px; }
+    }
+  </style>
+</head>
+<body>
+<div id="cur"></div>
+<div id="cur-ring"></div>
+<div id="scan-line"></div>
+
+<!-- SIDEBAR OVERLAY (mobile) -->
+<div class="sidebar-overlay" id="overlay" onclick="closeSidebar()"></div>
+
+<div class="layout">
+  <!-- ══ SIDEBAR ══ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <div class="logo-dot"></div>
+        <span id="logo-text">ORBIS</span>
+      </div>
+      <button class="collapse-btn" onclick="toggleSidebar()" title="Toggle sidebar">
+        <span id="collapse-icon">◀</span>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Analytics</div>
+      <div class="nav-item active" onclick="setPage(this,'Overview')">
+        <span class="nav-ico">◉</span><span class="nav-label">Overview</span>
+      </div>
+      <div class="nav-item" onclick="setPage(this,'Events')">
+        <span class="nav-ico">⚡</span><span class="nav-label">Events</span>
+      </div>
+      <div class="nav-item" onclick="setPage(this,'Funnels')">
+        <span class="nav-ico">▽</span><span class="nav-label">Funnels</span>
+      </div>
+      <div class="nav-item" onclick="setPage(this,'Cohorts')">
+        <span class="nav-ico">◎</span><span class="nav-label">Cohorts</span>
+      </div>
+      <div class="nav-item" onclick="setPage(this,'Attribution')">
+        <span class="nav-ico">↗</span><span class="nav-label">Attribution</span>
+      </div>
+
+      <div class="nav-section-label" style="margin-top:8px">Insights</div>
+      <div class="nav-item" onclick="setPage(this,'Dashboards')">
+        <span class="nav-ico">⊞</span><span class="nav-label">Dashboards</span>
+      </div>
+      <div class="nav-item" onclick="setPage(this,'Reports')">
+        <span class="nav-ico">📋</span><span class="nav-label">Reports</span>
+      </div>
+      <div class="nav-item" onclick="setPage(this,'Alerts')">
+        <span class="nav-ico">🔔</span>
+        <span class="nav-label">Alerts</span>
+        <span class="nav-badge">3</span>
+      </div>
+
+      <div class="nav-section-label" style="margin-top:8px">Settings</div>
+      <div class="nav-item" onclick="setPage(this,'Data Sources')">
+        <span class="nav-ico">◈</span><span class="nav-label">Data Sources</span>
+      </div>
+      <div class="nav-item" onclick="setPage(this,'Team')">
+        <span class="nav-ico">◑</span><span class="nav-label">Team</span>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-av">JD</div>
+      <div class="user-info">
+        <div class="user-name">Jordan Davis</div>
+        <div class="user-role">Admin</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ══ MAIN ══ -->
+  <div class="main">
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="ham-btn" onclick="openSidebar()">
+          <div class="ham-line"></div>
+          <div class="ham-line"></div>
+          <div class="ham-line"></div>
+        </button>
+        <span class="topbar-title" id="page-title">Overview</span>
+        <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+      </div>
+      <div class="topbar-right">
+        <select class="range-select" id="date-range" onchange="onRangeChange(this.value)">
+          <option value="7">Last 7 days</option>
+          <option value="30" selected>Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="365">Last 12 months</option>
+        </select>
+        <button class="icon-btn notif-btn" title="Notifications">
+          🔔<div class="notif-indicator"></div>
+        </button>
+        <button class="icon-btn" title="Export" onclick="exportCSV()">↓</button>
+        <button class="icon-btn" title="Settings">⚙</button>
+        <div class="topbar-user-av" title="Jordan Davis">JD</div>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content" id="main-content">
+
+      <!-- FILTER ROW -->
+      <div class="filter-row">
+        <button class="filter-chip active" onclick="toggleFilter(this)">All Events</button>
+        <button class="filter-chip" onclick="toggleFilter(this)">Conversions</button>
+        <button class="filter-chip" onclick="toggleFilter(this)">Sessions</button>
+        <button class="filter-chip" onclick="toggleFilter(this)">Errors</button>
+        <div class="filter-sep"></div>
+        <button class="filter-chip" onclick="toggleFilter(this)">Mobile</button>
+        <button class="filter-chip" onclick="toggleFilter(this)">Desktop</button>
+        <div class="search-box">
+          <span class="search-ico">⌕</span>
+          <input type="text" placeholder="Search events…" id="event-search" oninput="filterEvents(this.value)"/>
+        </div>
+      </div>
+
+      <!-- KPI GRID -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-top-line" style="background:var(--cyan)"></div>
+          <div class="kpi-header">
+            <div class="kpi-label">Active Users</div>
+            <div class="kpi-icon">👥</div>
+          </div>
+          <div class="kpi-value" id="kpi-users">—</div>
+          <canvas class="sparkline" id="spark-users" height="32"></canvas>
+          <div class="kpi-footer">
+            <div class="kpi-change up" id="kpi-users-chg">↑ —%</div>
+            <div class="kpi-sub">vs prev period</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top-line" style="background:var(--indigo)"></div>
+          <div class="kpi-header">
+            <div class="kpi-label">Revenue / Day</div>
+            <div class="kpi-icon">💰</div>
+          </div>
+          <div class="kpi-value" id="kpi-revenue">—</div>
+          <canvas class="sparkline" id="spark-revenue" height="32"></canvas>
+          <div class="kpi-footer">
+            <div class="kpi-change up" id="kpi-revenue-chg">↑ —%</div>
+            <div class="kpi-sub">vs prev period</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top-line" style="background:var(--green)"></div>
+          <div class="kpi-header">
+            <div class="kpi-label">Conversion Rate</div>
+            <div class="kpi-icon">🎯</div>
+          </div>
+          <div class="kpi-value" id="kpi-conv">—</div>
+          <canvas class="sparkline" id="spark-conv" height="32"></canvas>
+          <div class="kpi-footer">
+            <div class="kpi-change up" id="kpi-conv-chg">↑ —%</div>
+            <div class="kpi-sub">vs prev period</div>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top-line" style="background:var(--amber)"></div>
+          <div class="kpi-header">
+            <div class="kpi-label">Query Latency p95</div>
+            <div class="kpi-icon">⚡</div>
+          </div>
+          <div class="kpi-value" id="kpi-latency">—</div>
+          <canvas class="sparkline" id="spark-latency" height="32"></canvas>
+          <div class="kpi-footer">
+            <div class="kpi-change dn" id="kpi-latency-chg">↓ —%</div>
+            <div class="kpi-sub">improvement</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHART ROW -->
+      <div class="chart-row">
+        <!-- Main line/bar chart -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <span class="chart-title">Event Volume</span>
+            <div class="chart-actions">
+              <button class="chart-action active" onclick="setChartType('line',this)">Line</button>
+              <button class="chart-action" onclick="setChartType('bar',this)">Bar</button>
+              <button class="chart-action" onclick="setChartType('area',this)">Area</button>
+            </div>
+          </div>
+          <canvas id="main-chart" height="160"></canvas>
+        </div>
+
+        <!-- Donut / sources -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <span class="chart-title">Traffic Sources</span>
+          </div>
+          <div class="donut-section">
+            <div class="donut-wrap" style="position:relative;height:130px;align-items:center;justify-content:center;display:flex">
+              <canvas id="donut-chart" width="130" height="130"></canvas>
+              <div class="donut-label" style="pointer-events:none">
+                <div class="donut-label-val" id="donut-center-val">4.2M</div>
+                <div class="donut-label-txt">Total</div>
+              </div>
+            </div>
+            <div class="donut-legend" id="donut-legend"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECOND ROW -->
+      <div class="second-row">
+        <!-- Funnel -->
+        <div class="chart-card">
+          <div class="chart-header"><span class="chart-title">Conversion Funnel</span></div>
+          <div class="funnel-steps" id="funnel-steps"></div>
+        </div>
+
+        <!-- Geo -->
+        <div class="chart-card geo-card">
+          <div class="chart-header"><span class="chart-title">Top Countries</span></div>
+          <canvas id="geo-chart" height="140"></canvas>
+          <div class="geo-legend" id="geo-legend"></div>
+        </div>
+
+        <!-- Alerts -->
+        <div class="alerts-panel">
+          <div class="chart-header" style="margin-bottom:10px">
+            <span class="chart-title">Active Alerts</span>
+            <span style="font-family:var(--font-m);font-size:9px;color:var(--red);background:rgba(244,63,94,.1);padding:2px 7px;border-radius:2px">3 NEW</span>
+          </div>
+          <div id="alerts-list"></div>
+        </div>
+      </div>
+
+      <!-- EVENT FEED -->
+      <div class="chart-card feed-card">
+        <div class="chart-header">
+          <span class="chart-title">Live Event Stream</span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <div class="live-dot"></div>
+            <span style="font-family:var(--font-m);font-size:9px;color:var(--green)">Streaming</span>
+          </div>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="feed-table">
+            <thead class="feed-thead">
+              <tr>
+                <th>Event</th>
+                <th>User ID</th>
+                <th>Source</th>
+                <th>Status</th>
+                <th>Value</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody id="event-feed"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<script>
+/* ══════════════════════════════════════
+   CURSOR
+══════════════════════════════════════ */
+const cur = document.getElementById('cur');
+const curRing = document.getElementById('cur-ring');
+document.addEventListener('mousemove', e => {
+  cur.style.left = e.clientX + 'px';
+  cur.style.top  = e.clientY + 'px';
+  setTimeout(() => {
+    curRing.style.left = e.clientX + 'px';
+    curRing.style.top  = e.clientY + 'px';
+  }, 90);
+});
+document.querySelectorAll('button, .nav-item, .kpi-card, .filter-chip').forEach(el => {
+  el.addEventListener('mouseenter', () => cur.classList.add('big'));
+  el.addEventListener('mouseleave', () => cur.classList.remove('big'));
+});
+
+/* ══════════════════════════════════════
+   SIDEBAR TOGGLE
+══════════════════════════════════════ */
+let sidebarCollapsed = false;
+function toggleSidebar() {
+  sidebarCollapsed = !sidebarCollapsed;
+  const sb = document.getElementById('sidebar');
+  const icon = document.getElementById('collapse-icon');
+  const logoText = document.getElementById('logo-text');
+  sb.classList.toggle('collapsed', sidebarCollapsed);
+  icon.textContent = sidebarCollapsed ? '▶' : '◀';
+  logoText.style.display = sidebarCollapsed ? 'none' : '';
+  document.querySelectorAll('.nav-label, .nav-section-label, .nav-badge, .user-info').forEach(el => {
+    el.style.display = sidebarCollapsed ? 'none' : '';
+  });
+  setTimeout(redrawCharts, 320);
+}
+function openSidebar() {
+  document.getElementById('sidebar').classList.add('mobile-open');
+  document.getElementById('overlay').classList.add('visible');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('overlay').classList.remove('visible');
+}
+
+/* ══════════════════════════════════════
+   PAGE NAVIGATION
+══════════════════════════════════════ */
+function setPage(el, name) {
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('page-title').textContent = name;
+  closeSidebar();
+}
+
+/* ══════════════════════════════════════
+   FILTER CHIPS
+══════════════════════════════════════ */
+function toggleFilter(el) {
+  el.classList.toggle('active');
+}
+
+/* ══════════════════════════════════════
+   DATA GENERATION
+══════════════════════════════════════ */
+let currentRange = 30;
+let chartType = 'line';
+const COLORS = {
+  cyan: '#00D4FF', indigo: '#4F6EF7', green: '#10D9A0',
+  amber: '#F5A623', red: '#F43F5E', violet: '#7C3AED',
+  muted: '#2A3554', text: '#E2E8F4', border: 'rgba(90,160,255,.08)',
+};
+
+function randArr(len, min, max, trend=0) {
+  const arr = [];
+  let v = (min + max) / 2;
+  for (let i = 0; i < len; i++) {
+    v = Math.max(min, Math.min(max, v + (Math.random() - 0.48) * (max - min) * 0.18 + trend));
+    arr.push(Math.round(v));
+  }
+  return arr;
+}
+
+function generateData(range) {
+  const n = range;
+  return {
+    labels: Array.from({length:n}, (_,i) => {
+      const d = new Date(); d.setDate(d.getDate() - (n-1-i));
+      return d.toLocaleDateString('en', {month:'short',day:'numeric'});
+    }),
+    events:  randArr(n, 3200, 9800, 40),
+    users:   randArr(n, 4000, 12000, 30),
+    revenue: randArr(n, 28000, 68000, 200),
+    conv:    randArr(n, 280, 580, 2).map(v => v/100),
+    latency: randArr(n, 160, 340, -1),
+  };
+}
+
+let data = generateData(30);
+
+/* ══════════════════════════════════════
+   KPI CARDS
+══════════════════════════════════════ */
+function fmt(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
+  return n.toString();
+}
+
+function updateKPIs() {
+  const u = data.users;
+  const r = data.revenue;
+  const c = data.conv;
+  const l = data.latency;
+  const last = arr => arr[arr.length-1];
+  const prev = arr => arr[Math.floor(arr.length/2)];
+  const chg = (a,b) => (((a-b)/b)*100).toFixed(1);
+
+  document.getElementById('kpi-users').textContent    = fmt(last(u));
+  document.getElementById('kpi-revenue').textContent  = '$' + fmt(last(r));
+  document.getElementById('kpi-conv').textContent     = last(c).toFixed(2) + '%';
+  document.getElementById('kpi-latency').textContent  = last(l) + 'ms';
+
+  const uc = chg(last(u), prev(u));
+  const rc = chg(last(r), prev(r));
+  const cc = chg(last(c), prev(c));
+  const lc = chg(prev(l), last(l));
+
+  document.getElementById('kpi-users-chg').textContent   = (uc>0?'↑':'↓') + ' ' + Math.abs(uc) + '%';
+  document.getElementById('kpi-revenue-chg').textContent = (rc>0?'↑':'↓') + ' ' + Math.abs(rc) + '%';
+  document.getElementById('kpi-conv-chg').textContent    = (cc>0?'↑':'↓') + ' ' + Math.abs(cc) + '%';
+  document.getElementById('kpi-latency-chg').textContent = '↓ ' + Math.abs(lc) + '%';
+
+  document.getElementById('kpi-users-chg').className   = 'kpi-change ' + (uc>0?'up':'dn');
+  document.getElementById('kpi-revenue-chg').className = 'kpi-change ' + (rc>0?'up':'dn');
+  document.getElementById('kpi-conv-chg').className    = 'kpi-change ' + (cc>0?'up':'dn');
+  document.getElementById('kpi-latency-chg').className = 'kpi-change up';
+}
+
+/* ══════════════════════════════════════
+   SPARKLINES
+══════════════════════════════════════ */
+function drawSparkline(id, arr, color) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.parentElement.clientWidth;
+  const H = 32;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const mn = Math.min(...arr), mx = Math.max(...arr);
+  const range = mx - mn || 1;
+  const px = i => (i / (arr.length - 1)) * W;
+  const py = v => H - ((v - mn) / range) * H * 0.85 - H * 0.075;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, color + '28');
+  grad.addColorStop(1, color + '00');
+  ctx.beginPath();
+  ctx.moveTo(px(0), py(arr[0]));
+  arr.forEach((v,i) => { if(i>0) ctx.lineTo(px(i), py(v)); });
+  ctx.lineTo(px(arr.length-1), H);
+  ctx.lineTo(px(0), H);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(px(0), py(arr[0]));
+  arr.forEach((v,i) => { if(i>0) ctx.lineTo(px(i), py(v)); });
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+function drawSparklines() {
+  const tail = arr => arr.slice(-14);
+  drawSparkline('spark-users',   tail(data.users),   COLORS.cyan);
+  drawSparkline('spark-revenue', tail(data.revenue), COLORS.indigo);
+  drawSparkline('spark-conv',    tail(data.conv).map(v=>v*100), COLORS.green);
+  drawSparkline('spark-latency', tail(data.latency), COLORS.amber);
+}
+
+/* ══════════════════════════════════════
+   MAIN CHART
+══════════════════════════════════════ */
+function drawMainChart() {
+  const canvas = document.getElementById('main-chart');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.parentElement.clientWidth;
+  const H = 160;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+
+  const arr = data.events;
+  const n = arr.length;
+  const mn = 0, mx = Math.max(...arr) * 1.15;
+  const pad = {l:44,r:12,t:8,b:26};
+  const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+  const px = i => pad.l + (i / (n-1)) * cw;
+  const py = v => pad.t + ch - ((v - mn) / (mx - mn)) * ch;
+
+  // Grid lines
+  ctx.strokeStyle = COLORS.border;
+  ctx.lineWidth = 1;
+  [0.25, 0.5, 0.75, 1].forEach(f => {
+    const y = pad.t + ch * (1-f);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + cw, y); ctx.stroke();
+    ctx.fillStyle = COLORS.muted.replace('54','6B7A99') + 'AA';
+    ctx.font = `10px "IBM Plex Mono"`;
+    ctx.fillStyle = '#6B7A99';
+    ctx.fillText(fmt(mx * f), 2, y + 4);
+  });
+
+  if (chartType === 'bar') {
+    const bw = cw / n * 0.65;
+    arr.forEach((v, i) => {
+      const x = pad.l + (i / (n-1)) * cw - bw/2;
+      const yv = py(v), barH = pad.t + ch - yv;
+      const g = ctx.createLinearGradient(0, yv, 0, yv + barH);
+      g.addColorStop(0, COLORS.cyan + 'CC');
+      g.addColorStop(1, COLORS.indigo + '44');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(x, yv, bw, barH, [2,2,0,0]);
+      ctx.fill();
+    });
+  } else {
+    // Area fill
+    const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ch);
+    grad.addColorStop(0, COLORS.cyan + '22');
+    grad.addColorStop(1, COLORS.cyan + '00');
+    ctx.beginPath();
+    ctx.moveTo(px(0), py(arr[0]));
+    arr.forEach((v,i) => { if(i>0) ctx.lineTo(px(i), py(v)); });
+    ctx.lineTo(px(n-1), pad.t + ch);
+    ctx.lineTo(px(0), pad.t + ch);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Line
+    ctx.beginPath();
+    ctx.moveTo(px(0), py(arr[0]));
+    arr.forEach((v,i) => { if(i>0) ctx.lineTo(px(i), py(v)); });
+    ctx.strokeStyle = COLORS.cyan;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Secondary line
+    if (chartType !== 'area') {
+      ctx.beginPath();
+      ctx.moveTo(px(0), py(data.users[0] * 0.8));
+      data.users.forEach((v,i) => { if(i>0) ctx.lineTo(px(i), py(v * 0.8)); });
+      ctx.strokeStyle = COLORS.indigo + '88';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4,4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // X labels
+  ctx.fillStyle = '#6B7A99';
+  ctx.font = '9px "IBM Plex Mono"';
+  ctx.textAlign = 'center';
+  const step = Math.ceil(n / 6);
+  data.labels.forEach((l, i) => {
+    if (i % step === 0) ctx.fillText(l, px(i), H - 6);
+  });
+
+  // Tooltip dot on last point
+  ctx.beginPath();
+  ctx.arc(px(n-1), py(arr[n-1]), 4, 0, Math.PI*2);
+  ctx.fillStyle = COLORS.cyan;
+  ctx.fill();
+  ctx.strokeStyle = '#0C1120';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+/* ══════════════════════════════════════
+   DONUT CHART
+══════════════════════════════════════ */
+const SOURCES = [
+  { label:'Organic',  pct:42, color:COLORS.cyan },
+  { label:'Paid Ads', pct:28, color:COLORS.indigo },
+  { label:'Referral', pct:18, color:COLORS.green },
+  { label:'Direct',   pct:12, color:COLORS.amber },
+];
+
+function drawDonut() {
+  const canvas = document.getElementById('donut-chart');
+  if (!canvas) return;
+  const size = 130, dpr = window.devicePixelRatio || 1;
+  canvas.width = size * dpr; canvas.height = size * dpr;
+  canvas.style.width = size + 'px'; canvas.style.height = size + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const cx = size/2, cy = size/2, r = size * .42, inner = size * .28;
+  let ang = -Math.PI/2;
+  SOURCES.forEach(s => {
+    const a = (s.pct/100) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + inner*Math.cos(ang), cy + inner*Math.sin(ang));
+    ctx.arc(cx, cy, r, ang, ang+a);
+    ctx.arc(cx, cy, inner, ang+a, ang, true);
+    ctx.closePath();
+    ctx.fillStyle = s.color + 'CC';
+    ctx.fill();
+    ang += a;
+  });
+
+  const leg = document.getElementById('donut-legend');
+  leg.innerHTML = SOURCES.map(s => `
+    <div class="legend-row">
+      <div class="legend-dot" style="background:${s.color}"></div>
+      <span class="legend-label">${s.label}</span>
+      <div class="legend-bar-track"><div class="legend-bar-fill" style="width:${s.pct}%;background:${s.color}"></div></div>
+      <span class="legend-pct">${s.pct}%</span>
+    </div>`).join('');
+}
+
+/* ══════════════════════════════════════
+   FUNNEL
+══════════════════════════════════════ */
+const FUNNEL_STEPS = [
+  { name:'Landing Page',        users: 42800, pct: 100 },
+  { name:'Product View',        users: 31200, pct: 72.9 },
+  { name:'Add to Cart',         users: 18600, pct: 43.5 },
+  { name:'Checkout Started',    users: 12400, pct: 29.0 },
+  { name:'Purchase Completed',  users: 4820,  pct: 11.3 },
+];
+
+function renderFunnel() {
+  const el = document.getElementById('funnel-steps');
+  el.innerHTML = FUNNEL_STEPS.map((s, i) => `
+    <div class="funnel-step">
+      <div class="funnel-step-header">
+        <span class="funnel-step-name">${s.name}</span>
+        <div style="display:flex;gap:8px;align-items:baseline">
+          <span class="funnel-step-val">${fmt(s.users)}</span>
+          <span class="funnel-step-pct">${s.pct}%</span>
+        </div>
+      </div>
+      <div class="funnel-track">
+        <div class="funnel-fill" style="width:0%;background:${i===0?COLORS.cyan:i===1?COLORS.indigo:i===2?COLORS.green:i===3?COLORS.amber:COLORS.violet}"></div>
+      </div>
+    </div>`).join('');
+  setTimeout(() => {
+    document.querySelectorAll('.funnel-fill').forEach((el, i) => {
+      el.style.width = FUNNEL_STEPS[i].pct + '%';
+    });
+  }, 100);
+}
+
+/* ══════════════════════════════════════
+   GEO CHART
+══════════════════════════════════════ */
+const GEO_DATA = [
+  { flag:'🇺🇸', country:'United States', val:'1.82M', pct:43 },
+  { flag:'🇬🇧', country:'United Kingdom', val:'0.62M', pct:15 },
+  { flag:'🇩🇪', country:'Germany',        val:'0.44M', pct:10 },
+  { flag:'🇧🇷', country:'Brazil',         val:'0.38M', pct:9  },
+  { flag:'🇫🇷', country:'France',         val:'0.29M', pct:7  },
+  { flag:'🇸🇬', country:'Singapore',      val:'0.22M', pct:5  },
+];
+
+function drawGeo() {
+  // Simple horizontal bar chart as geo
+  const canvas = document.getElementById('geo-chart');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.parentElement.clientWidth;
+  const H = 140;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = {l:8, r:8, t:4, b:4};
+  const bH = 14, gap = 5, colors = [COLORS.cyan, COLORS.indigo, COLORS.green, COLORS.amber, COLORS.violet, COLORS.red];
+
+  GEO_DATA.forEach((d, i) => {
+    const y = pad.t + i*(bH+gap);
+    const barW = (d.pct/100) * (W - pad.l - pad.r - 80);
+    ctx.fillStyle = colors[i] + '22';
+    ctx.beginPath();
+    ctx.roundRect(pad.l + 70, y, W - pad.l - pad.r - 70, bH, 2);
+    ctx.fill();
+    ctx.fillStyle = colors[i] + 'CC';
+    ctx.beginPath();
+    ctx.roundRect(pad.l + 70, y, barW, bH, 2);
+    ctx.fill();
+    ctx.fillStyle = '#E2E8F4';
+    ctx.font = '12px "Manrope"';
+    ctx.textAlign = 'left';
+    ctx.fillText(d.flag + ' ' + d.country.substring(0,10), pad.l, y + 11);
+    ctx.fillStyle = '#6B7A99';
+    ctx.font = '9px "IBM Plex Mono"';
+    ctx.textAlign = 'right';
+    ctx.fillText(d.val, W - pad.r, y + 11);
+  });
+}
+
+/* ══════════════════════════════════════
+   ALERTS
+══════════════════════════════════════ */
+const ALERTS_DATA = [
+  { ico:'⚠️', bg:'rgba(245,166,35,.12)', title:'Latency spike detected', desc:'p95 latency exceeded 400ms for 3m', time:'2m ago' },
+  { ico:'🔴', bg:'rgba(244,63,94,.12)',   title:'Error rate elevated',    desc:'checkout.failed rate above 2%',    time:'14m ago' },
+  { ico:'📈', bg:'rgba(16,217,160,.12)',  title:'Conversion goal hit',    desc:'Daily conversion target reached',  time:'1h ago' },
+];
+
+function renderAlerts() {
+  document.getElementById('alerts-list').innerHTML = ALERTS_DATA.map(a => `
+    <div class="alert-item">
+      <div class="alert-ico" style="background:${a.bg}">${a.ico}</div>
+      <div class="alert-body">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-desc feed-mono">${a.desc}</div>
+      </div>
+      <div class="alert-time">${a.time}</div>
+    </div>`).join('');
+}
+
+/* ══════════════════════════════════════
+   LIVE EVENT FEED
+══════════════════════════════════════ */
+const EVENT_TYPES = [
+  { name:'checkout.completed',  color:COLORS.green, status:'success' },
+  { name:'user.signup',         color:COLORS.cyan,  status:'success' },
+  { name:'payment.failed',      color:COLORS.red,   status:'error' },
+  { name:'session.start',       color:COLORS.indigo,status:'info' },
+  { name:'page.view',           color:COLORS.amber, status:'info' },
+  { name:'add_to_cart',         color:COLORS.green, status:'success' },
+  { name:'user.login',          color:COLORS.cyan,  status:'success' },
+  { name:'api.timeout',         color:COLORS.amber, status:'warn' },
+];
+const SOURCES_NAMES = ['web','mobile','api','sdk'];
+let eventRows = [];
+let secondsAgo = [1,3,8,15,22,34,45,61,78,90];
+
+function randomEvent() {
+  const ev = EVENT_TYPES[Math.floor(Math.random() * EVENT_TYPES.length)];
+  const uid = 'u_' + Math.random().toString(36).slice(2,8);
+  const src = SOURCES_NAMES[Math.floor(Math.random()*SOURCES_NAMES.length)];
+  const val = ev.status === 'success' ? '$' + (Math.random()*200+10).toFixed(2) : '—';
+  return { ...ev, uid, src, val, ago: 0 };
+}
+
+function renderFeed(search='') {
+  const rows = eventRows.filter(r => !search || r.name.includes(search) || r.uid.includes(search));
+  const statusClass = { success:'status-success', error:'status-error', warn:'status-warn', info:'status-info' };
+  document.getElementById('event-feed').innerHTML = rows.slice(0,12).map(r => `
+    <tr class="feed-row">
+      <td class="feed-td"><div class="feed-event"><div class="feed-evt-dot" style="background:${r.color}"></div>${r.name}</div></td>
+      <td class="feed-td feed-mono">${r.uid}</td>
+      <td class="feed-td feed-mono">${r.src}</td>
+      <td class="feed-td"><span class="status-pill ${statusClass[r.status]}">${r.status}</span></td>
+      <td class="feed-td feed-mono">${r.val}</td>
+      <td class="feed-td feed-mono">${r.ago === 0 ? 'just now' : r.ago + 's ago'}</td>
+    </tr>`).join('');
+}
+
+function filterEvents(q) { renderFeed(q); }
+
+function tickFeed() {
+  eventRows = eventRows.map(r => ({...r, ago: r.ago + 3}));
+  eventRows.unshift(randomEvent());
+  if (eventRows.length > 30) eventRows.pop();
+  renderFeed(document.getElementById('event-search').value);
+}
+
+/* ══════════════════════════════════════
+   REAL-TIME KPI UPDATES
+══════════════════════════════════════ */
+function tickKPIs() {
+  const last = arr => arr[arr.length-1];
+  const nudge = (arr, mn, mx) => {
+    const v = Math.max(mn, Math.min(mx, last(arr) + (Math.random()-.47)*(mx-mn)*.04));
+    arr.push(Math.round(v));
+    arr.shift();
+  };
+  nudge(data.users,   4000, 12000);
+  nudge(data.revenue, 28000, 68000);
+  nudge(data.latency, 160, 340);
+  const lastC = data.conv[data.conv.length-1];
+  const newC = Math.max(2.5, Math.min(6, lastC + (Math.random()-.48)*.08));
+  data.conv.push(parseFloat(newC.toFixed(3)));
+  data.conv.shift();
+  updateKPIs();
+  drawSparklines();
+  drawMainChart();
+}
+
+/* ══════════════════════════════════════
+   RANGE CHANGE
+══════════════════════════════════════ */
+function onRangeChange(val) {
+  currentRange = parseInt(val);
+  data = generateData(currentRange);
+  updateKPIs();
+  redrawCharts();
+}
+
+/* ══════════════════════════════════════
+   CHART TYPE
+══════════════════════════════════════ */
+function setChartType(type, btn) {
+  chartType = type;
+  document.querySelectorAll('.chart-action').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  drawMainChart();
+}
+
+/* ══════════════════════════════════════
+   EXPORT
+══════════════════════════════════════ */
+function exportCSV() {
+  const rows = [['Date','Events','Users','Revenue','Conv%','Latency']];
+  data.labels.forEach((l,i) => {
+    rows.push([l, data.events[i], data.users[i], data.revenue[i], data.conv[i].toFixed(3), data.latency[i]]);
+  });
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'orbis-export-' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+}
+
+/* ══════════════════════════════════════
+   REDRAW ALL
+══════════════════════════════════════ */
+function redrawCharts() {
+  drawSparklines();
+  drawMainChart();
+  drawDonut();
+  drawGeo();
+}
+
+/* ══════════════════════════════════════
+   RESIZE HANDLER
+══════════════════════════════════════ */
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(redrawCharts, 150);
+});
+
+/* ══════════════════════════════════════
+   INIT
+══════════════════════════════════════ */
+(function init() {
+  updateKPIs();
+  redrawCharts();
+  renderFunnel();
+  renderAlerts();
+
+  // Initial events
+  for (let i = 0; i < 12; i++) {
+    const ev = randomEvent();
+    ev.ago = i * 8;
+    eventRows.push(ev);
+  }
+  renderFeed();
+
+  // Live update intervals
+  setInterval(tickFeed,  3000);
+  setInterval(tickKPIs,  4000);
+})();
+</script>
+</body>
+</html>
